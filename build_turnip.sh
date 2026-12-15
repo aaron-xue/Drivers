@@ -3,7 +3,7 @@
 green='\033[0;32m'
 red='\033[0;31m'
 nocolor='\033[0m'
-deps="git meson ninja patchelf unzip curl pip flex bison zip glslang glslangValidator"
+deps="git meson ninja patchelf unzip curl pip flex bison zip glslang glslangValidator zstd"
 workdir="$(pwd)/turnip_workdir"
 ndkver="android-ndk-r26d"
 if [ -n "${ANDROID_NDK_HOME:-}" ]; then
@@ -247,6 +247,48 @@ EOF
 	else
 		cp "/tmp/${zipname}" "$workdir/"
 		echo -e "${green}Build completed successfully! Output: ${zipname}${nocolor}"
+	fi
+
+	# Winlator ships a single libvulkan_freedreno.so per version (no -b/-p
+	# split), so the .tzst is produced only from the balanced variant. It
+	# mirrors the layout Winlator's Turnip component expects:
+	#   usr/lib/libvulkan_freedreno.so
+	#   usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
+	if [ "$BUILD_VARIANT" == "b" ]; then
+		echo "Making the Winlator (.tzst) package..."
+
+		local winlator_name="turnip-${MESA_VER}.tzst"
+		local winlator_stage="/tmp/winlator-stage"
+		rm -rf "$winlator_stage"
+		mkdir -p "$winlator_stage/usr/lib" "$winlator_stage/usr/share/vulkan/icd.d"
+		cp /tmp/turnip-$1/lib/libvulkan_freedreno.so "$winlator_stage/usr/lib/"
+
+		# api_version mirrors the Vulkan version the freedreno driver advertises
+		# (1.4 on mesa main); the patch level is the bundled header version.
+		vk_header_version="$(grep -rhoP '#define[[:space:]]+VK_HEADER_VERSION[[:space:]]+\K[0-9]+' \
+			"$workdir/$srcfolder/subprojects" \
+			"$workdir/$srcfolder/include" 2>/dev/null | head -n1 || true)"
+		vk_header_version="${vk_header_version:-318}"
+
+		cat <<EOF >"$winlator_stage/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json"
+{
+    "ICD": {
+        "api_version": "1.4.${vk_header_version}",
+        "library_arch": "64",
+        "library_path": "/data/data/com.winlator/files/rootfs/lib/libvulkan_freedreno.so"
+    },
+    "file_format_version": "1.0.1"
+}
+EOF
+
+		( cd "$winlator_stage" && tar --zstd -cf "/tmp/${winlator_name}" ./usr )
+
+		if [ -f "/tmp/${winlator_name}" ]; then
+			cp "/tmp/${winlator_name}" "$workdir/"
+			echo -e "${green}Winlator package completed! Output: ${winlator_name}${nocolor}"
+		else
+			echo -e "${red}Failed to pack the Winlator package!${nocolor}"
+		fi
 	fi
 }
 

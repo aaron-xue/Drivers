@@ -10,6 +10,8 @@ set -o pipefail
 # Output ZIPs:
 #   ../WN-Turnip-${BUILD_VERSION}-b_Axxx.zip
 #   ../WN-Turnip-${BUILD_VERSION}-p_Axxx.zip
+# Output Winlator package (built from the balanced variant):
+#   ../turnip-${MESA_VERSION}.tzst
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -38,6 +40,7 @@ echo "$MESA_VERSION" > "$SCRIPT_DIR/mesa_version.txt"
 echo "Mesa: $MESA_COMMIT ($MESA_VERSION)"
 
 read -ra variants <<< "${BUILD_VARIANTS:-b p}"
+winlator_name="turnip-${MESA_VERSION}.tzst"
 
 for variant in "${variants[@]}"; do
 	echo ""
@@ -54,6 +57,13 @@ for variant in "${variants[@]}"; do
 	zipname="WN-Turnip-${BUILD_VERSION}-${variant}_Axxx.zip"
 	cp "turnip_workdir/${zipname}" "./${zipname}" 2>/dev/null || true
 	cp "./${zipname}" "${ROOT_DIR}/${zipname}" 2>/dev/null || true
+
+	# The Winlator package is produced by the balanced (b) variant only.
+	# Copy it out before the next variant's clean rebuild wipes turnip_workdir.
+	if [ "$variant" = "b" ]; then
+		cp "turnip_workdir/${winlator_name}" "./${winlator_name}" 2>/dev/null || true
+		cp "./${winlator_name}" "${ROOT_DIR}/${winlator_name}" 2>/dev/null || true
+	fi
 done
 
 echo ""
@@ -65,3 +75,4 @@ for variant in "${variants[@]}"; do
 	zipname="WN-Turnip-${BUILD_VERSION}-${variant}_Axxx.zip"
 	echo "${variant}: $(ls -lh "${ROOT_DIR}/${zipname}" 2>/dev/null | awk '{print $5}' || echo 'MISSING')"
 done
+echo "winlator: $(ls -lh "${ROOT_DIR}/${winlator_name}" 2>/dev/null | awk '{print $5}' || echo 'MISSING')"

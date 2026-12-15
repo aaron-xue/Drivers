@@ -114,7 +114,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             ninja-build patchelf unzip curl python3-pip flex bison zip \
-            glslang-tools ccache
+            glslang-tools ccache zstd
           # Mesa main requires meson >= 1.4; Ubuntu 24.04 apt only ships 1.3.2.
           sudo python3 -m pip install --quiet --break-system-packages "meson>=1.4" mako
           meson --version
@@ -155,10 +155,11 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "Built from mesa ${commit} (${version})"
 
-      - name: Verify output zips exist
+      - name: Verify output files exist
         run: |
           ls -lh "WN-Turnip-${{ steps.ver.outputs.build_version }}-b_Axxx.zip" \
-                  "WN-Turnip-${{ steps.ver.outputs.build_version }}-p_Axxx.zip"
+                  "WN-Turnip-${{ steps.ver.outputs.build_version }}-p_Axxx.zip" \
+                  "turnip-${{ steps.mesa.outputs.version }}.tzst"
 
       # Upload -b and -p as SEPARATE artifacts. A single multi-file artifact is
       # bundled by GitHub into one .zip; separate names keep the variants apart.
@@ -175,6 +176,14 @@ jobs:
         with:
           name: WN-Turnip-${{ steps.ver.outputs.build_version }}-p_Axxx
           path: WN-Turnip-${{ steps.ver.outputs.build_version }}-p_Axxx.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Winlator package
+        uses: actions/upload-artifact@v4
+        with:
+          name: turnip-${{ steps.mesa.outputs.version }}
+          path: turnip-${{ steps.mesa.outputs.version }}.tzst
           if-no-files-found: error
           retention-days: 30
 
@@ -212,6 +221,12 @@ jobs:
         with:
           pattern: WN-Turnip-${{ needs.build.outputs.build_version }}-*_Axxx
           merge-multiple: true
+
+      - name: Download Winlator package
+        uses: actions/download-artifact@v4
+        with:
+          name: turnip-${{ needs.build.outputs.mesa_version }}
+          path: .
 
       - name: Generate release notes
         env:
@@ -257,6 +272,7 @@ jobs:
           files: |
             WN-Turnip-${{ needs.build.outputs.build_version }}-b_Axxx.zip
             WN-Turnip-${{ needs.build.outputs.build_version }}-p_Axxx.zip
+            turnip-${{ needs.build.outputs.mesa_version }}.tzst
           fail_on_unmatched_files: true
           make_latest: ${{ needs.build.outputs.publish == 'true' }}
 
