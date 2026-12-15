@@ -38,6 +38,8 @@ A810_NEW_GPUID = (
 
 A810_OLD_PROPS = (
     "[a7xx_base, a7xx_gen3, a8xx_base, a8xx_gen1, a8xx_vpc_cache_sm, GPUProps(\n"
+    "            # No RT support\n"
+    "            has_ray_intersection = False,\n"
     "            # This is possibly also needed for a830 (and all of a8xx),\n"
     "            # move to a8xx_base if confirmed needed for a830.\n"
     "            has_fs_tex_prefetch = False,\n"
@@ -45,6 +47,8 @@ A810_OLD_PROPS = (
 )
 A810_NEW_PROPS = (
     "[a7xx_base, a7xx_gen3, a8xx_base, a8xx_gen1, a8xx_vpc_cache_sm, GPUProps(\n"
+    "            # No RT support\n"
+    "            has_ray_intersection = False,\n"
     "            # This is possibly also needed for a830 (and all of a8xx),\n"
     "            # move to a8xx_base if confirmed needed for a830.\n"
     "            has_fs_tex_prefetch = False,\n"
@@ -147,7 +151,9 @@ add_gpus([
     ))
 """
 
-if 'GPUId(chip_id=0x44030000, name="Adreno (TM) 825")' in content or "name=\"FD825\"" in content:
+if 'GPUId(chip_id=0x44030000, name="Adreno (TM) 825")' in content or \
+   'GPUId(chip_id=0xffff44030000, name="Adreno (TM) 825")' in content or \
+   'name="FD825"' in content:
     print("  A825 entry already present, skipping")
 else:
     a810_idx = content.find(A810_LOCATE)
